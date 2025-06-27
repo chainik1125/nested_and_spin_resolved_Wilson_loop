@@ -50,7 +50,7 @@ Note that the examples (and the 3D examples in particular) are quite computation
 
 ## References
 
-Please cite the following papers when using this package:
+When preparing a manuscript using this package, please clearly indicate in the text that you used this package, and please cite the following papers:
 
 [1] B. J. Wieder and B. A. Bernevig, The axion insulator as a pump of fragile topology, arXiv:1810.02373.
 
