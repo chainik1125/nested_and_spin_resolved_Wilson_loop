@@ -86,7 +86,7 @@ start_time = timeit.default_timer()
 for kx in k_list:
     for ky in k_list:
         kvec_list.append([kx,ky])
-        evals=my_model.solve_one([kx,ky])
+        evals=solve_one_compat(my_model,[kx,ky])
         evals_list.append(evals)
         gap_list.append(evals[len(evals)//2]-evals[len(evals)//2-1])
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
@@ -139,9 +139,9 @@ plt.close()
 print("Compute 1D ribbon energy bands (finite along x)")
 
 start_time = timeit.default_timer()
-xribbon=my_model.cut_piece(20,0,glue_edgs=False)
-(xribbon_k_vec,xribbon_k_dist,xribbon_k_node) = xribbon.k_path([[-0.5],[0.0],[0.5]],201,report=False)
-xribbon_evals = xribbon.solve_all(xribbon_k_vec)
+xribbon=cut_piece_compat(my_model,20,0,glue_edgs=False)
+(xribbon_k_vec,xribbon_k_dist,xribbon_k_node) = legacy_k_path(xribbon,[[-0.5],[0.0],[0.5]],201,report=False)
+xribbon_evals = solve_all_compat(xribbon,xribbon_k_vec)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 plt.figure()
@@ -159,9 +159,9 @@ plt.close()
 print("Compute 1D ribbon energy bands (finite along y)")
 
 start_time = timeit.default_timer()
-yribbon=my_model.cut_piece(20,1,glue_edgs=False)
-(yribbon_k_vec,yribbon_k_dist,yribbon_k_node) = yribbon.k_path([[-0.5],[0.0],[0.5]],201,report=False)
-yribbon_evals = yribbon.solve_all(yribbon_k_vec)
+yribbon=cut_piece_compat(my_model,20,1,glue_edgs=False)
+(yribbon_k_vec,yribbon_k_dist,yribbon_k_node) = legacy_k_path(yribbon,[[-0.5],[0.0],[0.5]],201,report=False)
+yribbon_evals = solve_all_compat(yribbon,yribbon_k_vec)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 plt.figure()
@@ -182,9 +182,9 @@ print("Compute 0D finite size energy spectrum")
 
 # 0D finite size calculation
 start_time = timeit.default_timer()
-temp=my_model.cut_piece(30,0,glue_edgs=False)
-finite_model=temp.cut_piece(30,1,glue_edgs=False)
-(finite_evals,finite_evecs)=finite_model.solve_all(eig_vectors=True)
+temp=cut_piece_compat(my_model,30,0,glue_edgs=False)
+finite_model=cut_piece_compat(temp,30,1,glue_edgs=False)
+(finite_evals,finite_evecs)=solve_all_compat(finite_model,eig_vectors=True)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 plt.figure()
 within_ind=[i for i in range(len(finite_evals)) if -0.75<=finite_evals[i] and finite_evals[i]<=0.75]
@@ -202,16 +202,16 @@ plt.close()
 print("Plot the probability distribution of corner modes")
 
 pos_array=[]
-for i in range(int(finite_model._nsta/my_model._nsta)):
+for i in range(int(model_nsta(finite_model)/model_nsta(my_model))):
     pos_array.append(finite_model.get_orb()[4*i])
 pos_array=np.array(pos_array)
 
-wvfn_ind=np.arange(finite_model._nsta//2-2,finite_model._nsta//2+2)
+wvfn_ind=np.arange(model_nsta(finite_model)//2-2,model_nsta(finite_model)//2+2)
 wvfn_middle=finite_evecs[wvfn_ind,:]
 prob_middle=np.sum(np.abs(wvfn_middle)**2,axis=0)
 prob_cell_middle=[]
-for i in range(int(finite_model._nsta/my_model._nsta)):
-    prob_cell_middle.append(np.sum(prob_middle[i*my_model._nsta:(i+1)*my_model._nsta]))
+for i in range(int(model_nsta(finite_model)/model_nsta(my_model))):
+    prob_cell_middle.append(np.sum(prob_middle[i*model_nsta(my_model):(i+1)*model_nsta(my_model)]))
 prob_cell_middle=np.array(prob_cell_middle)
 
 plt.figure()

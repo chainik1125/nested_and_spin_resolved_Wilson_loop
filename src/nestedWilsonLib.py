@@ -1,12 +1,18 @@
 import numpy as np
 import numpy.linalg as lin
 import copy
+import pythtb
 from pythtb import *
-from pythtb import _wf_dpr
-from pythtb import _one_phase_cont
-from pythtb import _array_phases_cont
-from pythtb import _offdiag_approximation_warning_and_stop
 from scipy.linalg import schur
+
+try:
+    from pythtb import _one_phase_cont
+    from pythtb import _array_phases_cont
+    from pythtb import _offdiag_approximation_warning_and_stop
+except Exception:
+    from pythtb.wfarray import _one_phase_cont
+    from pythtb.wfarray import _array_phases_cont
+    from pythtb.utils import _offdiag_approximation_warning_and_stop
 
 __version__='1.0'
 
@@ -14,6 +20,246 @@ __version__='1.0'
 
 #Useful constants
 I=1.*1j
+
+
+def _pythtb_major_version():
+    version = str(getattr(pythtb, "__version__", ""))
+    if len(version) == 0:
+        return None
+    try:
+        return int(version.split(".")[0])
+    except Exception:
+        return None
+
+
+def _uses_2pi_k_path_units():
+    major = _pythtb_major_version()
+    return (major is not None) and (major >= 2)
+
+
+def to_legacy_k_path_units(k_dist, k_node):
+    k_dist = np.asarray(k_dist, dtype=float)
+    k_node = np.asarray(k_node, dtype=float)
+    if _uses_2pi_k_path_units():
+        return k_dist / (2.0 * np.pi), k_node / (2.0 * np.pi)
+    return k_dist, k_node
+
+
+def legacy_k_path(model, k_nodes, nk, report=False):
+    k_vec, k_dist, k_node = model.k_path(k_nodes, nk, report=report)
+    k_dist, k_node = to_legacy_k_path_units(k_dist, k_node)
+    return k_vec, k_dist, k_node
+
+
+def model_nspin(model):
+    model = _ensure_legacy_model_attrs(model)
+    return model._nspin
+
+
+def model_norb(model):
+    model = _ensure_legacy_model_attrs(model)
+    return model._norb
+
+
+def model_nsta(model):
+    model = _ensure_legacy_model_attrs(model)
+    return model._nsta
+
+
+def solve_one_compat(model, k, eig_vectors=False):
+    if eig_vectors:
+        return _solve_one_compat(model, k, eig_vectors=True)
+    try:
+        return model.solve_one(k, eig_vectors=False)
+    except Exception:
+        if not hasattr(model, "solve_ham"):
+            raise
+        evals = model.solve_ham(k_pts=[k], return_eigvecs=False, flatten_spin_axis=True)
+        evals = np.asarray(evals)
+        if evals.ndim >= 2:
+            evals = evals[0]
+        return evals
+
+
+def solve_all_compat(model, k_list=None, eig_vectors=False):
+    try:
+        return model.solve_all(k_list, eig_vectors=eig_vectors)
+    except Exception:
+        if not hasattr(model, "solve_ham"):
+            raise
+
+        if eig_vectors:
+            if k_list is None:
+                evals, evecs = model.solve_ham(return_eigvecs=True, flatten_spin_axis=True)
+                return np.asarray(evals), np.asarray(evecs)
+
+            evals, evecs = model.solve_ham(k_pts=k_list, return_eigvecs=True, flatten_spin_axis=True)
+            evals = np.asarray(evals)
+            evecs = np.asarray(evecs)
+            if evals.ndim == 2 and evals.shape[0] == len(k_list):
+                evals = evals.T
+            if evecs.ndim >= 3 and evecs.shape[0] == len(k_list):
+                evecs = np.moveaxis(evecs, 0, 1)
+            return evals, evecs
+
+        if k_list is None:
+            evals = model.solve_ham(return_eigvecs=False, flatten_spin_axis=True)
+            return np.asarray(evals)
+
+        evals = model.solve_ham(k_pts=k_list, return_eigvecs=False, flatten_spin_axis=True)
+        evals = np.asarray(evals)
+        if evals.ndim == 2 and evals.shape[0] == len(k_list):
+            evals = evals.T
+        return evals
+
+
+def cut_piece_compat(model, *args, **kwargs):
+    try:
+        out_model = model.cut_piece(*args, **kwargs)
+        return _ensure_legacy_model_attrs(out_model)
+    except TypeError:
+        if "glue_edgs" in kwargs and "glue_edges" not in kwargs:
+            kwargs2 = dict(kwargs)
+            kwargs2["glue_edges"] = kwargs2.pop("glue_edgs")
+            out_model = model.cut_piece(*args, **kwargs2)
+            return _ensure_legacy_model_attrs(out_model)
+        raise
+
+
+def _get_model_attr(model, *names):
+    for name in names:
+        if hasattr(model, name):
+            return getattr(model, name)
+    raise AttributeError("Missing model attribute; tried {}".format(", ".join(names)))
+
+
+def _ensure_legacy_model_attrs(model):
+    if not hasattr(model, "_nspin") and hasattr(model, "nspin"):
+        model._nspin = model.nspin
+    if not hasattr(model, "_norb") and hasattr(model, "norb"):
+        model._norb = model.norb
+    if not hasattr(model, "_nsta"):
+        if hasattr(model, "nstate"):
+            model._nsta = model.nstate
+        elif hasattr(model, "_norb") and hasattr(model, "_nspin"):
+            model._nsta = model._norb * model._nspin
+    if not hasattr(model, "_orb"):
+        if hasattr(model, "orb_vecs"):
+            model._orb = np.array(model.orb_vecs)
+        elif hasattr(model, "orbital_positions"):
+            model._orb = np.array(model.orbital_positions)
+    if not hasattr(model, "_per"):
+        if hasattr(model, "periodic_dirs"):
+            model._per = list(model.periodic_dirs)
+        elif hasattr(model, "periodic"):
+            model._per = list(model.periodic)
+    if not hasattr(model, "_assume_position_operator_diagonal"):
+        if hasattr(model, "assume_position_operator_diagonal"):
+            model._assume_position_operator_diagonal = model.assume_position_operator_diagonal
+    return model
+
+
+def _ensure_legacy_wfarray_attrs(energy_wf_array):
+    if hasattr(energy_wf_array, "_model"):
+        energy_wf_array._model = _ensure_legacy_model_attrs(energy_wf_array._model)
+    elif hasattr(energy_wf_array, "model"):
+        energy_wf_array._model = _ensure_legacy_model_attrs(energy_wf_array.model)
+    if not hasattr(energy_wf_array, "_mesh_arr") and hasattr(energy_wf_array, "mesh_arr"):
+        energy_wf_array._mesh_arr = np.array(energy_wf_array.mesh_arr)
+    if not hasattr(energy_wf_array, "_wfs") and hasattr(energy_wf_array, "wfs"):
+        energy_wf_array._wfs = np.array(energy_wf_array.wfs)
+    return energy_wf_array
+
+
+def _solve_one_compat(model, k, eig_vectors=True):
+    try:
+        return model.solve_one(k, eig_vectors=eig_vectors)
+    except Exception:
+        if not hasattr(model, "solve_ham"):
+            raise
+        if eig_vectors:
+            evals, evecs = model.solve_ham(k_pts=[k], return_eigvecs=True, flatten_spin_axis=True)
+            evals = np.asarray(evals)
+            evecs = np.asarray(evecs)
+            if evals.ndim >= 2:
+                evals = evals[0]
+            if evecs.ndim >= 3:
+                evecs = evecs[0]
+            return evals, evecs
+        evals = model.solve_ham(k_pts=[k], return_eigvecs=False, flatten_spin_axis=True)
+        evals = np.asarray(evals)
+        if evals.ndim >= 2:
+            evals = evals[0]
+        return evals
+
+
+if "wf_array" not in globals():
+    class wf_array(object):
+        def __init__(self, model, mesh_arr):
+            self._model = _ensure_legacy_model_attrs(model)
+            self._mesh_arr = np.array(mesh_arr, dtype=int)
+            if len(self._mesh_arr.shape) != 1:
+                raise Exception("\n\nWrong shape of mesh_arr")
+            if np.any(self._mesh_arr <= 1):
+                raise Exception("\n\nDimension of wf_array in each direction must be 2 or larger.")
+            wfs_dim = list(self._mesh_arr.astype(int))
+            wfs_dim.append(self._model._nsta)
+            wfs_dim.append(self._model._norb)
+            if self._model._nspin == 2:
+                wfs_dim.append(self._model._nspin)
+            self._wfs = np.zeros(tuple(wfs_dim), dtype=complex)
+
+        def solve_on_grid(self, base_k):
+            if len(base_k) != len(self._mesh_arr):
+                raise Exception("\n\nWrong shape of base_k")
+            k_grids = [
+                np.linspace(base_k[i], base_k[i] + 1.0, num=int(self._mesh_arr[i]), endpoint=True)
+                for i in range(len(self._mesh_arr))
+            ]
+            for ind in np.ndindex(*tuple(self._mesh_arr.tolist())):
+                kpt = [float(k_grids[i][ind[i]]) for i in range(len(self._mesh_arr))]
+                (_, evecs) = _solve_one_compat(self._model, kpt, eig_vectors=True)
+                self[ind if len(self._mesh_arr) > 1 else ind[0]] = np.asarray(evecs)
+
+        def impose_pbc(self, mesh_dir, k_dir):
+            if mesh_dir < 0 or mesh_dir >= len(self._mesh_arr):
+                raise Exception("\n\nWrong mesh_dir")
+            if k_dir not in self._model._per:
+                raise Exception("\n\nWrong k_dir")
+
+            ffac = np.exp(-2.j * np.pi * np.array(self._model._orb)[:, k_dir])
+            if self._model._nspin == 1:
+                phase = ffac
+            else:
+                phase = np.zeros((self._model._norb, 2), dtype=complex)
+                phase[:, 0] = ffac
+                phase[:, 1] = ffac
+
+            slicer_last = [slice(None)] * len(self._mesh_arr)
+            slicer_first = [slice(None)] * len(self._mesh_arr)
+            slicer_last[mesh_dir] = -1
+            slicer_first[mesh_dir] = 0
+            self._wfs[tuple(slicer_last)] = self._wfs[tuple(slicer_first)] * phase
+
+        def __getitem__(self, key):
+            if len(self._mesh_arr) == 1 and type(key) == int:
+                return self._wfs[key]
+            return self._wfs[key]
+
+        def __setitem__(self, key, value):
+            arr = np.array(value, dtype=complex)
+            target_shape = self._wfs[key].shape
+            if arr.shape != target_shape:
+                if arr.shape == (self._model._nsta, self._model._nsta):
+                    arr = np.array(
+                        [_reshape_wf_1D_array(self._model, arr[i, :]) for i in range(self._model._nsta)],
+                        dtype=complex,
+                    )
+                elif arr.shape == (self._model._nsta, self._model._norb) and self._model._nspin == 1:
+                    pass
+                else:
+                    raise Exception("\n\nWrong shape of value for wf_array assignment")
+            self._wfs[key] = arr
 
 class wannier_band_basis_array(object):
     r"""
@@ -77,7 +323,7 @@ out_data=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=Tru
 
     def __init__(self,energy_wf_array,energy_band_ind_list,wilson_loop_dir):
 
-        
+        energy_wf_array = _ensure_legacy_wfarray_attrs(energy_wf_array)
 
         # check that the energy eigenstates have been obtained through solve_on_grid in energy_wf_array, which is the wf_array class in pythtb
         if np.all(energy_wf_array._wfs==0.0+0.0*1j):
@@ -85,6 +331,8 @@ out_data=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=Tru
         
         # store the energy_wf_array class 
         self._energy_wf_array=copy.deepcopy(energy_wf_array)
+        self._energy_wf_array=_ensure_legacy_wfarray_attrs(self._energy_wf_array)
+        (self._energy_wf_array)._model=_ensure_legacy_model_attrs((self._energy_wf_array)._model)
         
         # check if model came from w90
         if ((self._energy_wf_array)._model)._assume_position_operator_diagonal==False:
@@ -582,6 +830,7 @@ def VG_mat(model,G_dir=None):
         e.g. for a slab cutted from a 3D system finite along the second lattice vector, G_dir should be within [0,2]
         for 1D system the user can sepcify "None" for G_dir
     '''
+    model=_ensure_legacy_model_attrs(model)
     # check the dimension of the model
     if len(model._per)<1:
         raise Exception("\n\nThere exist no [V(G)] matrix for models without periodicity") 
@@ -678,6 +927,7 @@ def _wilson_eigs(model,wham,wnum=None):
     wham = Wilson loop matrix with shape (model._nsta,model._nsta)
     (optional) wnum = expected number of Wannier bands, default is None
     '''
+    model=_ensure_legacy_model_attrs(model)
     # check if the wham is normal (A A^dag = A^dag A)
     # in principle, wham can be decomposed into \sum_{j=1}^{nocc} e^{i*\gamma_j} |j> <j|
     # |j> is a _nsta-component vector since a pre-svd decomposition has been performed
@@ -737,6 +987,7 @@ def _reshape_wf_1D_array(model,wf_1D_array):
     model: pythtb model 
     wf_1D_array: a 1D array 
     '''
+    model=_ensure_legacy_model_attrs(model)
     # make sure that wf_1D_array is an 1D array
     assert len(wf_1D_array.shape)==1, "wf_1D_array is not an 1D array"
 
@@ -844,4 +1095,3 @@ def _one_nested_berry_loop_wannier_window(wevals_use,wevecs_use,window,VG,berry_
         # sort these numbers as well
         eval_pha=np.sort(eval_pha)
         return eval_pha # this will in general return a 1D array
-

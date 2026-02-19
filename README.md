@@ -30,6 +30,43 @@ nested_and_spin_resolved_Wilson_loop requires the following packages:
 - scipy
 - matplotlib
 
+## Live parity tests against reference repo
+
+This repository now includes live parity tests in `tests/parity` that compare numeric outputs from:
+
+- your current working tree (candidate), and
+- a pinned reference revision of the original repository from GitHub.
+
+The tests run both sides in separate Python interpreters and compare arrays directly (including phase-aware checks for Wilson-loop quantities).
+
+### Running live parity tests
+
+1. Install test dependencies in your candidate environment (`pytest` plus your package dependencies).
+2. Set a pinned reference commit SHA:
+
+```
+export PARITY_REFERENCE_COMMIT=<reference_commit_sha>
+```
+
+Optional environment variables:
+
+- `PARITY_REFERENCE_REPO_URL` (default: `https://github.com/kuansenlin/nested_and_spin_resolved_Wilson_loop.git`)
+- `PARITY_REFERENCE_PATH` (use a local reference checkout instead of cloning)
+- `PARITY_REFERENCE_PYTHON` (use an existing reference interpreter instead of auto-creating one)
+- `PARITY_MODE` (`fast` default, or `full`)
+
+3. Run live tests:
+
+```
+pytest -m live -q
+```
+
+The test harness executes probe computations via `tests/probes/parity_probe.py` for:
+
+- Rice-Mele 1D (`examples/Rice_Mele_1D.py` parity targets)
+- 2D TI with spin-resolved analysis (`examples/TI_2D_with_spin_resolved_analysis.py` parity targets)
+- Fragile 2D spin-resolved analysis (`examples/fragile_2D_spin_resolved_analysis.py` parity targets)
+
 ## Examples
 
 We provide a set of python example codes in the "examples" directory for the following computations:

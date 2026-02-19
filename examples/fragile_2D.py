@@ -155,9 +155,9 @@ M = [0.5,0.5]
 path = [Gamma,X,M,Gamma]
 label = (r'$\Gamma$',r'$X$',r'$M$',r'$\Gamma$')
 numkpts = 1001
-(k_vec,k_dist,k_node) = my_model.k_path(path,numkpts,report=False)
+(k_vec,k_dist,k_node) = legacy_k_path(my_model,path,numkpts,report=False)
 start_time = timeit.default_timer()
-evals = my_model.solve_all(k_vec)
+evals = solve_all_compat(my_model,k_vec)
 print("--- %s seconds ---\n" % (timeit.default_timer() - start_time))
 
 plt.figure()
@@ -191,9 +191,9 @@ print("Will consider the energy eigenvalues at {} random k points and their corr
 E_list=[]
 start_time = timeit.default_timer()
 for random_k in random_k_list:
-    E_k=my_model.solve_one(random_k)
-    E_C4k=my_model.solve_one(C4_k(random_k))
-    E_Myk=my_model.solve_one(My_k(random_k))
+    E_k=solve_one_compat(my_model,random_k)
+    E_C4k=solve_one_compat(my_model,C4_k(random_k))
+    E_Myk=solve_one_compat(my_model,My_k(random_k))
     E_list.append([E_k,E_C4k,E_Myk])
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
@@ -217,9 +217,9 @@ print("The energy eigenvalues at k, C4 k, My k are checked to be numerically clo
 print("Compute 1D ribbon energy bands (finite along x)")
 
 start_time = timeit.default_timer()
-xribbon=my_model.cut_piece(20,0,glue_edgs=False)
-(xribbon_k_vec,xribbon_k_dist,xribbon_k_node) = xribbon.k_path([[-0.5],[0.0],[0.5]],201,report=False)
-xribbon_evals = xribbon.solve_all(xribbon_k_vec)
+xribbon=cut_piece_compat(my_model,20,0,glue_edgs=False)
+(xribbon_k_vec,xribbon_k_dist,xribbon_k_node) = legacy_k_path(xribbon,[[-0.5],[0.0],[0.5]],201,report=False)
+xribbon_evals = solve_all_compat(xribbon,xribbon_k_vec)
 print("--- %s seconds ---\n" % (timeit.default_timer() - start_time))
 
 for n in range(len(xribbon_evals[:,0])):
@@ -238,9 +238,9 @@ plt.close()
 print("Compute 1D ribbon energy bands (finite along y)")
 
 start_time = timeit.default_timer()
-yribbon=my_model.cut_piece(20,1,glue_edgs=False)
-(yribbon_k_vec,yribbon_k_dist,yribbon_k_node) = yribbon.k_path([[-0.5],[0.0],[0.5]],201,report=False)
-yribbon_evals = yribbon.solve_all(yribbon_k_vec)
+yribbon=cut_piece_compat(my_model,20,1,glue_edgs=False)
+(yribbon_k_vec,yribbon_k_dist,yribbon_k_node) = legacy_k_path(yribbon,[[-0.5],[0.0],[0.5]],201,report=False)
+yribbon_evals = solve_all_compat(yribbon,yribbon_k_vec)
 print("--- %s seconds ---\n" % (timeit.default_timer() - start_time))
 
 for n in range(len(yribbon_evals[:,0])):
@@ -561,4 +561,3 @@ plt.close()
 
 # end of the code
 print("Done")
-

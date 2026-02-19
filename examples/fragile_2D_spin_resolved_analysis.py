@@ -134,7 +134,7 @@ M = [0.5,0.5]
 path = [Gamma,X,M,Gamma]
 label = (r'$\Gamma$',r'$X$',r'$M$',r'$\Gamma$')
 numkpts = 1001
-(k_vec,k_dist,k_node) = my_model.k_path(path,numkpts,report=False)
+(k_vec,k_dist,k_node) = legacy_k_path(my_model,path,numkpts,report=False)
 
 print("First consider P_2 sz P_2 where P_2 is indicated in Fig. 7 in the Supplementary Appendices of arXiv:2207.10099v1")
 
@@ -198,7 +198,7 @@ N2=51
 spin_dir=[0.0,0.0,1.0]
 occ=[4,5]
 occ_ind=len(occ)
-Nt=my_model._nsta
+Nt=model_nsta(my_model)
 k1_list=np.linspace(-0.5,0.5,num=N1,endpoint=True)
 k2_list=np.linspace(-0.5,0.5,num=N2,endpoint=True)
 PsP_evecs=np.zeros((N1,N2,Nt,Nt//2,2),dtype=complex)
@@ -314,7 +314,7 @@ N2=51
 spin_dir=[0.0,0.0,1.0]
 occ=[0,1,2,3,4,5]
 occ_ind=len(occ)
-Nt=my_model._nsta
+Nt=model_nsta(my_model)
 k1_list=np.linspace(-0.5,0.5,num=N1,endpoint=True)
 k2_list=np.linspace(-0.5,0.5,num=N2,endpoint=True)
 PsP_evecs=np.zeros((N1,N2,Nt,Nt//2,2),dtype=complex)

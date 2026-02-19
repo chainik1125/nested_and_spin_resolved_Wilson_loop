@@ -149,9 +149,9 @@ M = [0.5,0.5]
 path = [Gamma,X,M,Y,Gamma,M,X,Y]
 label = (r'$\Gamma$',r'$X$',r'$M$',r'$Y$',r'$\Gamma$',r'$M$',r'$X$',r'$Y$')
 
-(k_vec,k_dist,k_node) = my_model.k_path(path,numkpts,report=False)
+(k_vec,k_dist,k_node) = legacy_k_path(my_model,path,numkpts,report=False)
 start_time = timeit.default_timer()
-evals = my_model.solve_all(k_vec)
+evals = solve_all_compat(my_model,k_vec)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 plt.figure()
@@ -197,13 +197,13 @@ plt.close()
 
 print("Compute the 1D ribbon (finite along x) energy bands")
 
-xribbon=my_model.cut_piece(21,0,glue_edgs=False)
+xribbon=cut_piece_compat(my_model,21,0,glue_edgs=False)
 
 numkpts = 201
 ribbon_path = [[-0.5],[0.0],[0.5]]
-(xribbon_k_vec,xribbon_k_dist,xribbon_k_node) = xribbon.k_path(ribbon_path,numkpts,report=False)
+(xribbon_k_vec,xribbon_k_dist,xribbon_k_node) = legacy_k_path(xribbon,ribbon_path,numkpts,report=False)
 start_time = timeit.default_timer()
-xribbon_evals = xribbon.solve_all(xribbon_k_vec)
+xribbon_evals = solve_all_compat(xribbon,xribbon_k_vec)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 plt.figure()
@@ -259,7 +259,7 @@ start_time = timeit.default_timer()
 # set up the grids and energy band index
 N1=51
 N2=201
-Nt=my_model._nsta # number of tight-binding basis functions per unit cell
+Nt=model_nsta(my_model) # number of tight-binding basis functions per unit cell
 k1_list=np.linspace(-0.5,0.5,num=N1,endpoint=True)
 k2_list=np.linspace(-0.5,0.5,num=N2,endpoint=True)
 occ_ind=[0,1]

@@ -233,9 +233,9 @@ R = [0.5,0.5,0.5]
 path=[GM,X,S,Y,GM,Z,U,R,T,Z,Y,T,U,X,S,R,GM]
 label=(r'$\Gamma $',r'$X$',r'$S$',r'$Y$',r'$\Gamma$',r'$Z$',r'$U$',r'$R$',r'$T$',r'$Z$',r'$Y$',r'$T$',r'$U$',r'$X$',r'$S$',r'$R$',r'$\Gamma$')
 
-(k_vec,k_dist,k_node) = my_model.k_path(path,numkpts,report=False)
+(k_vec,k_dist,k_node) = legacy_k_path(my_model,path,numkpts,report=False)
 start_time = timeit.default_timer()
-evals = my_model.solve_all(k_vec)
+evals = solve_all_compat(my_model,k_vec)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 plt.figure()
@@ -255,7 +255,7 @@ plt.show()
 
 print("Compute the 2D slab (finite along x) energy bands")
 
-xslab=my_model.cut_piece(15,0,glue_edgs=False)
+xslab=cut_piece_compat(my_model,15,0,glue_edgs=False)
 
 numkpts=201
 GM_bar=[0,0]
@@ -265,9 +265,9 @@ M_bar=[0.5,0.5]
 slab_path=[GM_bar,X_bar,M_bar,Y_bar,GM_bar,M_bar,X_bar,Y_bar]
 slab_label=(r'$(0,0)$',r'$(\pi,0)$',r'$(\pi,\pi)$',r'$(0,\pi)$',r'$(0,0)$',r'$(\pi,\pi)$',r'$(\pi,0)$',r'$(0,\pi)$')
 
-(xslab_k_vec,xslab_k_dist,xslab_k_node) = xslab.k_path(slab_path,numkpts,report=False)
+(xslab_k_vec,xslab_k_dist,xslab_k_node) = legacy_k_path(xslab,slab_path,numkpts,report=False)
 start_time = timeit.default_timer()
-xslab_evals = xslab.solve_all(xslab_k_vec)
+xslab_evals = solve_all_compat(xslab,xslab_k_vec)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 plt.figure(figsize=(8,4))
@@ -286,7 +286,7 @@ plt.show()
 
 print("Compute the 2D slab (finite along z) energy bands")
 
-zslab=my_model.cut_piece(15,2,glue_edgs=False)
+zslab=cut_piece_compat(my_model,15,2,glue_edgs=False)
 
 numkpts=1001
 GM_bar=[0,0]
@@ -296,8 +296,8 @@ M_bar=[0.5,0.5]
 slab_path=[GM_bar,X_bar,M_bar,Y_bar,GM_bar,M_bar,X_bar,Y_bar]
 slab_label=(r'$(0,0)$',r'$(\pi,0)$',r'$(\pi,\pi)$',r'$(0,\pi)$',r'$(0,0)$',r'$(\pi,\pi)$',r'$(\pi,0)$',r'$(0,\pi)$')
 
-(zslab_k_vec,zslab_k_dist,zslab_k_node) = zslab.k_path(slab_path,numkpts,report=False)
-zslab_evals = zslab.solve_all(zslab_k_vec)
+(zslab_k_vec,zslab_k_dist,zslab_k_node) = legacy_k_path(zslab,slab_path,numkpts,report=False)
+zslab_evals = solve_all_compat(zslab,zslab_k_vec)
 
 plt.figure(figsize=(8,4))
 for n in range(zslab_evals.shape[0]):
@@ -320,7 +320,7 @@ print("Compute the 2D slab (finite along x) Wilson loop with half-filling")
 start_time = timeit.default_timer()
 xslab_array=wf_array(xslab,[401,31])
 xslab_array.solve_on_grid([0,0])
-xslab_phs=xslab_array.berry_phase(np.arange((xslab._nsta)//2),dir=1,contin=False,berry_evals=True)
+xslab_phs=xslab_array.berry_phase(np.arange((model_nsta(xslab))//2),dir=1,contin=False,berry_evals=True)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 plt.figure(figsize=(5.5,5))
@@ -355,15 +355,15 @@ plt.show()
 print("Compute the 1D rod (finite along x and y) energy bands")
 
 start_time = timeit.default_timer()
-temp=my_model.cut_piece(15,0,glue_edgs=False)
-zrod=temp.cut_piece(15,1,glue_edgs=False)
+temp=cut_piece_compat(my_model,15,0,glue_edgs=False)
+zrod=cut_piece_compat(temp,15,1,glue_edgs=False)
 
 numkpts=101
 rod_path=[[-0.5],[0],[0.5]]
 rod_label=(r'$-\pi$',r'$0$',r'$\pi$')
 
-(zrod_k_vec,zrod_k_dist,zrod_k_node) = zrod.k_path(rod_path,numkpts,report=False)
-zrod_evals = zrod.solve_all(zrod_k_vec)
+(zrod_k_vec,zrod_k_dist,zrod_k_node) = legacy_k_path(zrod,rod_path,numkpts,report=False)
+zrod_evals = solve_all_compat(zrod,zrod_k_vec)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 plt.figure()

@@ -47,8 +47,8 @@ my_model.set_onsite([+Delta*np.sin(phi),-Delta*np.sin(phi)],mode="add")
 print("Compute 1D energy bands")
 path = [[-0.5],[0.0],[0.5]]
 numkpts = 201
-(k_vec,k_dist,k_node) = my_model.k_path(path,numkpts,report=False)
-evals = my_model.solve_all(k_vec)
+(k_vec,k_dist,k_node) = legacy_k_path(my_model,path,numkpts,report=False)
+evals = solve_all_compat(my_model,k_vec)
 plt.figure()
 for n in range(len(evals[:,0])):
     plt.plot(k_dist,evals[n,:],linewidth=5)
@@ -63,8 +63,8 @@ plt.savefig(path_data+"/Rice_Mele_chain_energy_bands_t_{}_delta_t_{}_Delta_{}_ph
 
 # 0D finite size spectrum with open boundary condition
 print("Compute 0D finite size spectrum with open boundary condition")
-finite_model=my_model.cut_piece(50,0,glue_edgs=False)
-(finite_evals,finite_evecs)=finite_model.solve_all(eig_vectors=True)
+finite_model=cut_piece_compat(my_model,50,0,glue_edgs=False)
+(finite_evals,finite_evecs)=solve_all_compat(finite_model,eig_vectors=True)
 plt.figure()
 plt.plot(finite_evals,'.')
 plt.xticks(fontsize=15)

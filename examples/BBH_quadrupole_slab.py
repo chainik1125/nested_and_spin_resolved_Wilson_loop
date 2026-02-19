@@ -108,7 +108,7 @@ my_model = quadrupole2Dto3Drotaterotateshift()
 
 # cut the model
 print("Cut the 3D model into slab\n")
-finite_model=my_model.cut_piece(5,0,glue_edgs=False)
+finite_model=cut_piece_compat(my_model,5,0,glue_edgs=False)
 
 ########### nested Wilson loop calculation for the slab ###########
 
@@ -118,7 +118,7 @@ print("First do k2-directed Wilson loop to obtain k2-directed Wannier band basis
 
 start_time = timeit.default_timer()
 dir1=0 # Note that we use (k2,k3) as the reduced coordinate in the k-space for the slab, and so dir1 = 0 means the first of (k2,k3), which is k2.
-energy_band_ind=list(np.arange(finite_model._nsta//2))
+energy_band_ind=list(np.arange(model_nsta(finite_model)//2))
 array1=wf_array(finite_model,[51,51]) 
 array1.solve_on_grid([-0.5,-0.5]) 
 array2=wannier_band_basis_array(array1,energy_band_ind,dir1) 
@@ -151,9 +151,9 @@ print("Then perform k3-directed nested Wilson loop")
 start_time = timeit.default_timer()
 dir2=0 # Since we have perform Wilson loop along k2, the resulting Wannier band basis states depend on (only one) reduced coordinate (k3), and so dir2=0 means k3.
 window_list=[window_1,window_2]
-nested_inner=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=True,wnum=finite_model._nsta//4)
+nested_inner=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=True,wnum=model_nsta(finite_model)//4)
 window_list=[window_2,window_1]
-nested_outer=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=True,wnum=finite_model._nsta//4)
+nested_outer=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=True,wnum=model_nsta(finite_model)//4)
 print("--- %s seconds ---\n" % (timeit.default_timer() - start_time))
 
 plt.figure()
@@ -190,7 +190,7 @@ print("First do k3-directed Wilson loop to obtain k3-directed Wannier band basis
 
 start_time = timeit.default_timer()
 dir1=1 # Note that we use (k2,k3) as the reduced coordinate in the k-space for the slab, and so dir1 = 1 means the second of (k2,k3), which is k3.
-energy_band_ind=list(np.arange(finite_model._nsta//2))
+energy_band_ind=list(np.arange(model_nsta(finite_model)//2))
 array1=wf_array(finite_model,[51,51]) 
 array1.solve_on_grid([-0.5,-0.5]) 
 array2=wannier_band_basis_array(array1,energy_band_ind,dir1) 
@@ -223,9 +223,9 @@ print("Then perform k2-directed nested Wilson loop")
 start_time = timeit.default_timer()
 dir2=0 # Since we have performed Wilson loop along k3, the resulting Wannier band basis states depend on (only one) reduced coordinate (k2), and so dir2=0 means k2.
 window_list=[window_1,window_2]
-nested_inner=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=True,wnum=finite_model._nsta//4)
+nested_inner=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=True,wnum=model_nsta(finite_model)//4)
 window_list=[window_2,window_1]
-nested_outer=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=True,wnum=finite_model._nsta//4)
+nested_outer=array2.nested_berry_phase(window_list,dir2,contin=False,berry_evals=True,wnum=model_nsta(finite_model)//4)
 print("--- %s seconds ---\n" % (timeit.default_timer() - start_time))
 
 plt.figure()

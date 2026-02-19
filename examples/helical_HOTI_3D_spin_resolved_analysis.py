@@ -203,7 +203,7 @@ R = [0.5,0.5,0.5]
 path=[GM,X,S,Y,GM,Z,U,R,T,Z,Y,T,U,X,S,R,GM]
 label=(r'$\Gamma $',r'$X$',r'$S$',r'$Y$',r'$\Gamma$',r'$Z$',r'$U$',r'$R$',r'$T$',r'$Z$',r'$Y$',r'$T$',r'$U$',r'$X$',r'$S$',r'$R$',r'$\Gamma$')
 
-(k_vec,k_dist,k_node) = my_model.k_path(path,numkpts,report=False)
+(k_vec,k_dist,k_node) = legacy_k_path(my_model,path,numkpts,report=False)
 
 spin_sz_evals=[]
 start_time = timeit.default_timer()
@@ -245,7 +245,7 @@ N3=31
 spin_dir=[0.0,0.0,1.0]
 occ=[4,5,6,7]
 occ_ind=len(occ)
-Nt=my_model._nsta
+Nt=model_nsta(my_model)
 k1_list=np.linspace(-0.5,0.5,num=N1,endpoint=True)
 k2_list=np.linspace(-0.5,0.5,num=N2,endpoint=True)
 k3_list=np.linspace(-0.5,0.5,num=N3,endpoint=True)
@@ -477,7 +477,7 @@ N3=31
 spin_dir=[0.0,0.0,1.0]
 occ=[2,3,4,5,6,7]
 occ_ind=len(occ)
-Nt=my_model._nsta
+Nt=model_nsta(my_model)
 k1_list=np.linspace(-0.5,0.5,num=N1,endpoint=True)
 k2_list=np.linspace(-0.5,0.5,num=N2,endpoint=True)
 k3_list=np.linspace(-0.5,0.5,num=N3,endpoint=True)

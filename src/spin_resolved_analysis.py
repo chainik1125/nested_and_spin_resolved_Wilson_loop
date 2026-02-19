@@ -9,6 +9,48 @@ from pythtb import *
 __version__='1.0'
 
 
+def _get_model_attr(model, *names):
+    for name in names:
+        if hasattr(model, name):
+            return getattr(model, name)
+    raise AttributeError("Missing model attribute; tried {}".format(", ".join(names)))
+
+
+def _ensure_legacy_model_attrs(model):
+    if not hasattr(model, "_nspin") and hasattr(model, "nspin"):
+        model._nspin = model.nspin
+    if not hasattr(model, "_norb") and hasattr(model, "norb"):
+        model._norb = model.norb
+    if not hasattr(model, "_nsta"):
+        if hasattr(model, "nstate"):
+            model._nsta = model.nstate
+        elif hasattr(model, "_norb") and hasattr(model, "_nspin"):
+            model._nsta = model._norb * model._nspin
+    return model
+
+
+def _solve_one_compat(model, k, eig_vectors=True):
+    try:
+        return model.solve_one(k, eig_vectors=eig_vectors)
+    except Exception:
+        if not hasattr(model, "solve_ham"):
+            raise
+        if eig_vectors:
+            evals, evecs = model.solve_ham(k_pts=[k], return_eigvecs=True, flatten_spin_axis=True)
+            evals = np.asarray(evals)
+            evecs = np.asarray(evecs)
+            if evals.ndim >= 2:
+                evals = evals[0]
+            if evecs.ndim >= 3:
+                evecs = evecs[0]
+            return evals, evecs
+        evals = model.solve_ham(k_pts=[k], return_eigvecs=False, flatten_spin_axis=True)
+        evals = np.asarray(evals)
+        if evals.ndim >= 2:
+            evals = evals[0]
+        return evals
+
+
 def get_Sx_Sy_Sz(model):
     r'''
     function to get the spin Sx, Sy, and Sz operator given a spinful pythtb tight-binding model
@@ -16,6 +58,7 @@ def get_Sx_Sy_Sz(model):
     model: a pythtb model, the function will check if the model has nspin = 2
     the output are Sx, Sy, and Sz, which are all matrices with shape (Nt,Nt) where Nt = the number of tight-binding basis functions per unit cell
     '''
+    model = _ensure_legacy_model_attrs(model)
     assert model._nspin==2 , "this function is for model with nspin = 2"
 
     Nt=model._nsta # total number of tight-binding basis functions per unit cell
@@ -58,6 +101,7 @@ def get_PsP_evals(model,spin_dir,occ,k):
     k: a list, or an 1D array, specifying a bulk k point compatible with the number of periodic directions of the model
     the output is an 1D array with len(occ) elements
     '''
+    model = _ensure_legacy_model_attrs(model)
     assert model._nspin==2 , "this function is for model with nspin = 2"
 
     Sx, Sy, Sz = get_Sx_Sy_Sz(model) # get the spin matrices
@@ -67,7 +111,7 @@ def get_PsP_evals(model,spin_dir,occ,k):
     occ_ind=len(occ) # total number of occupied bands
 
     # diagonalize the Bloch Hamiltonian
-    (evals,evecs)=model.solve_one(k,eig_vectors=True)
+    (evals,evecs)=_solve_one_compat(model,k,eig_vectors=True)
 
     # reshape the evecs into a square matrix
     evecs=evecs.reshape((Nt,Nt))
@@ -111,6 +155,7 @@ def get_PsP_evecs(model,spin_dir,occ,k):
     Also, the elements of the output with entries [np.arange(occ_ind//2),:] corrresond to the PsP eigenvectors in the lower spin bands.
     Similarly, the elements of the output with entries [np.arange(Nt-occ_ind//2,Nt),:] corrresond to the PsP eigenvectors in the upper spin bands.
     '''
+    model = _ensure_legacy_model_attrs(model)
     assert model._nspin==2 , "this function is for model with nspin = 2"
 
     Sx, Sy, Sz = get_Sx_Sy_Sz(model) # get the spin matrices
@@ -120,7 +165,7 @@ def get_PsP_evecs(model,spin_dir,occ,k):
     occ_ind=len(occ) # total number of occupied bands
 
     # diagonalize the Bloch Hamiltonian
-    (evals,evecs)=model.solve_one(k,eig_vectors=True)
+    (evals,evecs)=_solve_one_compat(model,k,eig_vectors=True)
 
     # reshape the evecs into a square matrix
     evecs=evecs.reshape((Nt,Nt))
@@ -177,4 +222,3 @@ def get_PsP_evecs(model,spin_dir,occ,k):
     PsP_evecs[np.arange(Nt-occ_ind//2,Nt),:]=sred_evecs_orbital[np.arange(occ_ind-occ_ind//2,occ_ind),:].reshape(occ_ind//2,Nt//2,2)
     
     return PsP_evecs
-
