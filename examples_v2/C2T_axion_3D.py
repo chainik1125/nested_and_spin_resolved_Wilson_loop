@@ -320,7 +320,7 @@ print("Compute the 2D slab (finite along x) Wilson loop with half-filling")
 
 start_time = timeit.default_timer()
 mesh = Mesh(['k','k']); mesh.build_grid([401,31], gamma_centered=False, k_endpoints=True)
-xslab_array = WFArray(xslab.lattice, mesh); xslab_array.solve_model(xslab)
+xslab_array = WFArray(xslab.lattice, mesh, spinful=True); xslab_array.solve_model(xslab)
 xslab_phs=xslab_array.berry_phase(axis_idx=1,state_idx=np.arange((xslab.nstate)//2),berry_evals=True,contin=False)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
@@ -389,7 +389,7 @@ print("First consider P_2 in Fig. 19 (a) of arXiv:1810.02373v1")
 
 start_time = timeit.default_timer()
 mesh = Mesh(['k','k','k']); mesh.build_grid([31,101,5], gamma_centered=False, k_endpoints=True)
-my_array = WFArray(my_model.lattice, mesh); my_array.solve_model(my_model)
+my_array = WFArray(my_model.lattice, mesh, spinful=True); my_array.solve_model(my_model)
 phs=my_array.berry_phase(axis_idx=0,state_idx=[2,3],berry_evals=True,contin=False)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
@@ -445,7 +445,7 @@ print("Next consider P_3 in Fig. 19 (a) of arXiv:1810.02373v1")
 
 start_time = timeit.default_timer()
 mesh = Mesh(['k','k','k']); mesh.build_grid([31,101,5], gamma_centered=False, k_endpoints=True)
-my_array = WFArray(my_model.lattice, mesh); my_array.solve_model(my_model)
+my_array = WFArray(my_model.lattice, mesh, spinful=True); my_array.solve_model(my_model)
 phs=my_array.berry_phase(axis_idx=0,state_idx=[1,2,3],berry_evals=True,contin=False)
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
@@ -514,7 +514,7 @@ energy_band_ind=[1,2,3]
 
 start_time = timeit.default_timer()
 mesh = Mesh(['k','k','k']); mesh.build_grid([k1_grid,k2_grid,k3_grid], gamma_centered=False, k_endpoints=True)
-array1 = WFArray(my_model.lattice, mesh); array1.solve_model(my_model)
+array1 = WFArray(my_model.lattice, mesh, spinful=True); array1.solve_model(my_model)
 array2=wannier_band_basis_array(array1,energy_band_ind,dir1)
 array2.solve_wannier_band_basis()
 print("--- %s seconds ---" % (timeit.default_timer() - start_time))

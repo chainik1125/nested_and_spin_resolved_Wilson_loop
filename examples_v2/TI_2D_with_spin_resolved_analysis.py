@@ -229,7 +229,7 @@ start_time = timeit.default_timer()
 dir1=0 # we have two directions, kx and ky, to choose, and here dir1=0 means the first direction, namely kx
 energy_band_ind=[0,1]
 mesh=Mesh(['k','k']); mesh.build_grid([51,201], gamma_centered=True, k_endpoints=True)
-array1=WFArray(my_model.lattice, mesh); array1.solve_model(my_model)
+array1=WFArray(my_model.lattice, mesh, spinful=True); array1.solve_model(my_model)
 array2=wannier_band_basis_array(array1,energy_band_ind,dir1) # form the wannier band basis array object
 array2.solve_wannier_band_basis()
 pha=array2._wannier_band_energy # get the wannier band energy out of wannier_band_basis_array
@@ -268,7 +268,8 @@ N_occ=len(occ_ind)
 
 # initiate the pythtb wave function array to store the PsP eigenvectors
 mesh=Mesh(['k','k']); mesh.build_grid([N1,N2], gamma_centered=True, k_endpoints=True)
-PsP_wfs=WFArray(my_model.lattice, mesh)
+PsP_wfs=WFArray(my_model.lattice, mesh, spinful=True)
+PsP_wfs._model=my_model # associate model for nestedWilsonLib compatibility
 
 # collect the PsP eigenvectors
 for k1_ind in range(len(k1_list)):

@@ -212,7 +212,8 @@ print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 ### Initiate the pythtb wave function array
 mesh=Mesh(['k','k']); mesh.build_grid([N1,N2], gamma_centered=True, k_endpoints=True)
-PsP_wfs=WFArray(my_model.lattice, mesh)
+PsP_wfs=WFArray(my_model.lattice, mesh, spinful=True)
+PsP_wfs._model=my_model # associate model for nestedWilsonLib compatibility
 
 ### Fill the eigenstates of the projected spin operator to the pythtb wave function array
 for k1_ind in range(N1):
@@ -329,7 +330,8 @@ print("--- %s seconds ---" % (timeit.default_timer() - start_time))
 
 ### Initiate the pythtb wave function array
 mesh=Mesh(['k','k']); mesh.build_grid([N1,N2], gamma_centered=True, k_endpoints=True)
-PsP_wfs=WFArray(my_model.lattice, mesh)
+PsP_wfs=WFArray(my_model.lattice, mesh, spinful=True)
+PsP_wfs._model=my_model # associate model for nestedWilsonLib compatibility
 
 ### Fill the eigenstates of the projected spin operator to the pythtb wave function array
 for k1_ind in range(N1):

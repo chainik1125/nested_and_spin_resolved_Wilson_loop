@@ -269,7 +269,7 @@ start_time = timeit.default_timer()
 dir1=0 # we have two directions, kx and ky, to choose, and here dir1=0 means the first direction, namely kx
 energy_band_ind=[4,5]
 mesh1=Mesh(['k','k']); mesh1.build_grid([51,501], gamma_centered=False, k_endpoints=True)
-array1=WFArray(my_model.lattice, mesh1); array1.solve_model(my_model)
+array1=WFArray(my_model.lattice, mesh1, spinful=True); array1.solve_model(my_model)
 array2=wannier_band_basis_array(array1,energy_band_ind,dir1)
 array2.solve_wannier_band_basis()
 pha=array2._wannier_band_energy # get the wannier band energy out of wannier_band_basis_array
@@ -296,7 +296,7 @@ start_time = timeit.default_timer()
 dir1=1 # we have two directions, kx and ky, to choose, and here dir1=1 means the second direction, namely ky
 energy_band_ind=[4,5]
 mesh1=Mesh(['k','k']); mesh1.build_grid([501,51], gamma_centered=False, k_endpoints=True)
-array1=WFArray(my_model.lattice, mesh1); array1.solve_model(my_model)
+array1=WFArray(my_model.lattice, mesh1, spinful=True); array1.solve_model(my_model)
 array2=wannier_band_basis_array(array1,energy_band_ind,dir1)
 array2.solve_wannier_band_basis()
 pha=array2._wannier_band_energy # get the wannier band energy out of wannier_band_basis_array
@@ -331,7 +331,7 @@ start_time = timeit.default_timer()
 dir1=0 # we have two directions, kx and ky, to choose, and here dir1=0 means the first direction, namely kx
 energy_band_ind=[0,1,2,3,4,5]
 mesh1=Mesh(['k','k']); mesh1.build_grid([51,501], gamma_centered=False, k_endpoints=True)
-array1=WFArray(my_model.lattice, mesh1); array1.solve_model(my_model)
+array1=WFArray(my_model.lattice, mesh1, spinful=True); array1.solve_model(my_model)
 array2=wannier_band_basis_array(array1,energy_band_ind,dir1)
 array2.solve_wannier_band_basis()
 pha=array2._wannier_band_energy # get the wannier band energy out of wannier_band_basis_array
@@ -388,7 +388,7 @@ start_time = timeit.default_timer()
 dir1=1 # we have two directions, kx and ky, to choose, and here dir1=1 means the second direction, namely ky
 energy_band_ind=[0,1,2,3,4,5]
 mesh1=Mesh(['k','k']); mesh1.build_grid([501,51], gamma_centered=False, k_endpoints=True)
-array1=WFArray(my_model.lattice, mesh1); array1.solve_model(my_model)
+array1=WFArray(my_model.lattice, mesh1, spinful=True); array1.solve_model(my_model)
 array2=wannier_band_basis_array(array1,energy_band_ind,dir1)
 array2.solve_wannier_band_basis()
 pha=array2._wannier_band_energy # get the wannier band energy out of wannier_band_basis_array
@@ -454,7 +454,7 @@ for k in np.linspace(-0.5,0.5,num=101,endpoint=True):
     k2_pts = np.linspace(0.0, 1.0, num=501, endpoint=True)
     custom_points = np.stack(np.meshgrid(k1_pts, k2_pts, indexing='ij'), axis=-1)
     mesh1.build_custom(custom_points)
-    array1=WFArray(my_model.lattice, mesh1); array1.solve_model(my_model)
+    array1=WFArray(my_model.lattice, mesh1, spinful=True); array1.solve_model(my_model)
     array2=wannier_band_basis_array(array1,energy_band_ind,dir1)
     array2.solve_wannier_band_basis()
     pha=array2._wannier_band_energy # get the wannier band energy out of wannier_band_basis_array
@@ -520,7 +520,7 @@ for k in np.linspace(-0.5,0.5,num=101,endpoint=True):
     k2_pts = np.linspace(k, k + 1.0, num=51, endpoint=True)
     custom_points = np.stack(np.meshgrid(k1_pts, k2_pts, indexing='ij'), axis=-1)
     mesh1.build_custom(custom_points)
-    array1=WFArray(my_model.lattice, mesh1); array1.solve_model(my_model)
+    array1=WFArray(my_model.lattice, mesh1, spinful=True); array1.solve_model(my_model)
     array2=wannier_band_basis_array(array1,energy_band_ind,dir1)
     array2.solve_wannier_band_basis()
     pha=array2._wannier_band_energy # get the wannier band energy out of wannier_band_basis_array

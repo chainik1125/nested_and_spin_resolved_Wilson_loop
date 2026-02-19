@@ -261,7 +261,7 @@ for k1_base in np.linspace(0.0,1.0,num=N1,endpoint=True):
     k3_pts = np.linspace(k3_base, k3_base + 1.0, num=k3_grid, endpoint=True)
     custom_points = np.stack(np.meshgrid(k1_pts, k2_pts, k3_pts, indexing='ij'), axis=-1)
     mesh1.build_custom(custom_points)
-    array1=WFArray(my_model.lattice, mesh1); array1.solve_model(my_model) #solve wavefunction
+    array1=WFArray(my_model.lattice, mesh1, spinful=True); array1.solve_model(my_model) #solve wavefunction
     array2=wannier_band_basis_array(array1,energy_band_ind,dir1)
     array2.solve_wannier_band_basis()
 
