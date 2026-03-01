@@ -621,53 +621,65 @@ def VG_mat(model,G_dir=None):
     
     return VG
 
-def _one_berry_loop_wilson_matrix(wf,VG): 
+def _one_berry_loop_wilson_matrix(wf,VG):
     r'''
+    Compute the Wilson loop matrix in the full orbital basis.
+
+    Uses vectorized overlap computation and works in the nocc x nocc band
+    subspace for efficiency, mirroring the approach of pythtb v2's
+    WFArray._wilson_loop, then expands back to the full orbital basis.
+
     wf: [kpnt,band,orbital,spin] or [kpnt,band,orbital] and kpnt has to be one dimensional
-    VG: the [V(\mathbf{G})] matrix with elements [V(\mathbf{G})]_{ab}=e^{i \mathbf{G} \cdot \mathbf{r}_a} \delta_{ab} 
+    VG: the [V(\mathbf{G})] matrix with elements [V(\mathbf{G})]_{ab}=e^{i \mathbf{G} \cdot \mathbf{r}_a} \delta_{ab}
         where \mathbf{G} is the direction in k-space along which the Wilson loop is performed
-    return: a Wilson loop matrix with shape (len(wf[0,0,:].flatten()),len(wf[0,0,:].flatten()))
+    return: a Wilson loop matrix with shape (nstate, nstate) where nstate = norb * nspin
     '''
     # number of occupied states
-    nocc=wf.shape[1] # this holds for either spinless or spinful model, since we are taking out the number of band index
+    nocc=wf.shape[1]
 
-    ## form the energy eigenstate projectors, and check the boundary conditions of them
-    Vk=np.array([wf[0,j,:].flatten() for j in range(nocc)]).T
-    assert Vk.shape==(len(wf[0,0,:].flatten()),nocc)
-    VkG=np.array([wf[-1,j,:].flatten() for j in range(nocc)]).T
-    assert VkG.shape==(len(wf[-1,0,:].flatten()),nocc)
-    Pk=np.matmul(Vk,(Vk.conjugate()).T)
-    PkG=np.matmul(VkG,(VkG.conjugate()).T)
-    assert np.max(np.abs(Pk-np.matmul(Pk,Pk)))<1.0E-8, "the energy eigenstate projector [P(k)] is not idempotent!"
-    assert np.max(np.abs(PkG-np.matmul(PkG,PkG)))<1.0E-8, "the energy eigenstate projector [P(k+G)] is not idempotent!"
-    assert np.max(np.abs(PkG-np.matmul(np.matmul((VG.conjugate()).T,Pk),VG)))<1.0E-8, "the energy eigenstate projector [P(k)] does not satisfy [P(k+G)]=[V(G)]^\dagger [P(k)] [V(G)]!"
+    # flatten orbital (and spin) dimensions: wf_flat has shape [kpnt, nocc, nstate]
+    nkpt = wf.shape[0]
+    wf_flat = wf.reshape(nkpt, nocc, -1)
+    nstate = wf_flat.shape[2]
 
-    # temporary matrices
-    proj=np.identity(len(wf[0,0,:].flatten()),dtype=complex) # the flatten is used in case we have a spinful model with nspin=2
+    ## check boundary conditions via projectors (same checks as before)
+    V0 = wf_flat[0].T          # (nstate, nocc)
+    VN = wf_flat[-1].T         # (nstate, nocc)
+    Pk = V0 @ V0.conj().T
+    PkG = VN @ VN.conj().T
+    assert np.max(np.abs(Pk - Pk @ Pk)) < 1.0E-8, "the energy eigenstate projector [P(k)] is not idempotent!"
+    assert np.max(np.abs(PkG - PkG @ PkG)) < 1.0E-8, "the energy eigenstate projector [P(k+G)] is not idempotent!"
+    assert np.max(np.abs(PkG - VG.conj().T @ Pk @ VG)) < 1.0E-8, "the energy eigenstate projector [P(k)] does not satisfy [P(k+G)]=[V(G)]^\\dagger [P(k)] [V(G)]!"
 
-    # go over all k-points
-    # wf.shape[0] is the number of k points along the loop
-    for i in range(wf.shape[0]): #range(wf.shape[0]-1):
+    # --- Vectorized overlap computation in band subspace ---
+    # Compute all nearest-neighbor overlaps <u(k_i)|u(k_{i+1})> at once
+    # wf_flat[:-1] has shape (nkpt-1, nocc, nstate), wf_flat[1:] same
+    # overlap matrices: (nkpt-1, nocc, nocc)
+    ovr_mats = wf_flat[:-1].conj() @ wf_flat[1:].swapaxes(-2, -1)
 
-        # update the projector by doing projector product in terms of P(k1)P(k2)...P(kN) where kN is the last k point
-        V=np.array([wf[i,j,:].flatten() for j in range(nocc)])
-        V=V.T
-        proj=np.matmul(proj,np.matmul(V,(V.conjugate()).T))
+    # SVD each overlap for unitarity (batch SVD)
+    U_svd, _, Vh_svd = np.linalg.svd(ovr_mats, full_matrices=False)
+    U_link = U_svd @ Vh_svd  # (nkpt-1, nocc, nocc) unitary link matrices
 
-    # multiply the result of projector products by appropriate (VG matrix)^dagger from the "right"
-    proj=np.matmul(proj,(VG.conjugate()).T)
+    # Chain multiply the link matrices: W_band = U_link[0] @ U_link[1] @ ... @ U_link[nkpt-2]
+    W_band = U_link[0]
+    for i in range(1, len(U_link)):
+        W_band = W_band @ U_link[i]
 
-    # sandwich by the base point wave functions
-    V0=np.array([wf[0,j,:].flatten() for j in range(nocc)])
-    V0=V0.T
-    W=np.matmul( np.matmul( (V0.conjugate()).T , proj ) , V0 )
+    # Apply the VG boundary phase: close the loop by accounting for
+    # the relationship |u(k+G)> = VG^dag |u(k)>
+    # The last overlap in the chain goes from k_{N-1} to k_0 via VG:
+    # <u(k_N)|VG^dag|u(k_0)> but we already have the chain up to k_N.
+    # We need to multiply by <u(k_N)| VG^dag |u(k_0)> to close the loop.
+    VG_overlap = wf_flat[-1].conj() @ (VG.conj().T @ wf_flat[0].T)  # (nocc, nocc)
+    U_svd_vg, _, Vh_svd_vg = np.linalg.svd(VG_overlap, full_matrices=False)
+    U_link_vg = U_svd_vg @ Vh_svd_vg
 
-    # do SVD
-    matU,sing,matV=np.linalg.svd(W)
-    W=np.matmul(matU,matV)
+    W_band = W_band @ U_link_vg  # final nocc x nocc Wilson unitary in band basis
 
-    # change back to the orbital basis
-    wilson_matrix=np.sum([np.outer(V0[:,j],np.conj(V0[:,i]))*W[j,i] for i in range(nocc) for j in range(nocc)],axis=0)
+    # --- Expand back to full orbital basis ---
+    # wilson_matrix = V0 @ W_band @ V0^dag  (nstate x nstate)
+    wilson_matrix = V0 @ W_band @ V0.conj().T
 
     return wilson_matrix
 
@@ -806,26 +818,59 @@ def _one_nested_berry_loop_wannier_window(wevals_use,wevecs_use,window,VG,berry_
     assert np.max(np.abs(PkG_W-np.matmul(PkG_W,PkG_W)))<1.0E-8, "the Wannier band basis projector [P_W(k+G)] is not idempotent!"
     assert np.max(np.abs(PkG_W-np.matmul(np.matmul((VG.conjugate()).T,Pk_W),VG)))<1.0E-8, "the Wannier band basis projector [P_W(k)] does not satisfy [P_W(k+G)]=[V(G)]^\dagger [P_W(k)] [V(G)]!"
 
-    # temporary matrices
-    proj=np.identity(len(wevecs_use[0,0,:].flatten()),dtype=complex) # this will work for either spinless (nspin=1) or spinful (nspin=2) model
+    # Prebuild all V matrices: V_all[i] has shape (n_orb, wnum) for each k-point
+    # occ_list indices may vary per k-point, but all have the same length
+    N_k = wevecs_use.shape[0]
+    n_occ = len(occ_list[0])
+    n_orb = len(wevecs_use[0, 0, :].flatten())
+    occ_arr = np.array(occ_list)  # shape (N_k, n_occ)
 
-    # go over all k-points
-    # wevecs_use.shape[0] is the number of k points along the loop
-    # construct the projector and then do projector product: P_W(k1)P_W(k2)...P_W(kN) where kN is the last point
-    for i in range(wevecs_use.shape[0]): #range(wevecs_use.shape[0]-1):
+    # Check if all k-points select the same band indices (common case)
+    if np.all(occ_arr == occ_arr[0]):
+        # Fast path: single fancy-index for all k-points at once
+        occ = occ_arr[0]
+        V_all = wevecs_use[:, occ, :].reshape(N_k, n_occ, -1).transpose(0, 2, 1)
+        # V_all shape: (N_k, n_orb, n_occ)
+    else:
+        # General path: indices vary per k-point, build one at a time
+        V_all = np.empty((N_k, n_orb, n_occ), dtype=complex)
+        for i in range(N_k):
+            V_all[i] = wevecs_use[i, occ_list[i], :].reshape(n_occ, -1).T
 
-        # update the projector by doing projector product
-        V=np.array([wevecs_use[i,j,:].flatten() for j in occ_list[i]])
-        V=V.T
-        proj=np.matmul(proj,np.matmul(V,(V.conjugate()).T))
+    # Overlap (Wilson loop) formulation:
+    # The projector product P(k0) P(k1) ... P(k_{N-1}) with P(ki) = Vi Vi†
+    # expands to V0 (V0† V1) (V1† V2) ... (V_{N-2}† V_{N-1}) V_{N-1}†
+    # The overlaps S_i = V_i† V_{i+1} are small (n_occ x n_occ) matrices.
+    #
+    # The full expression sandwiched by V0† ... V(G)† V0 becomes:
+    # W = (V0† V0) (V0† V1) (V1† V2) ... (V_{N-2}† V_{N-1}) (V_{N-1}† V(G)† V0)
+    #   = S_0 S_1 ... S_{N-2} S_boundary
+    # where V0† V0 = I (orthonormal), so it drops out.
 
-    # multiply the result of projector products by appropriate (VG matrix)^dagger from the "right"
-    proj=np.matmul(proj,(VG.conjugate()).T)
+    V_all_dag = np.conj(V_all).transpose(0, 2, 1)  # (N_k, n_occ, n_orb)
 
-    # sandwich by the base point wave functions
-    V0=np.array([wevecs_use[0,j,:].flatten() for j in occ_list[0]])
-    V0=V0.T
-    W=np.matmul( np.matmul( (V0.conjugate()).T , proj ) , V0 )
+    # Batch-compute all overlaps: S_i = V_i† V_{i+1}, shape (N_k-1, n_occ, n_occ)
+    S_all = np.matmul(V_all_dag[:-1], V_all[1:])  # single batched BLAS call
+
+    # Boundary overlap: S_boundary = V_{N-1}† V(G)† V0
+    V0 = V_all[0]
+    VN = V_all[-1]
+    S_boundary = np.matmul(np.conj(VN).T, np.matmul((VG.conjugate()).T, V0))  # (n_occ, n_occ)
+
+    # Append boundary to overlap stack
+    S_all = np.concatenate([S_all, S_boundary[np.newaxis]], axis=0)  # (N_k, n_occ, n_occ)
+
+    # Tree reduction on small (n_occ x n_occ) overlap matrices
+    mats = S_all
+    while mats.shape[0] > 1:
+        n = mats.shape[0]
+        if n % 2 == 1:
+            leftover = mats[-1:]
+            mats = np.matmul(mats[0:n-1:2], mats[1:n:2])
+            mats = np.concatenate([mats, leftover], axis=0)
+        else:
+            mats = np.matmul(mats[0::2], mats[1::2])
+    W = mats[0]  # (n_occ, n_occ) — the nested Wilson loop matrix
 
     # do SVD
     matU,sing,matV=np.linalg.svd(W)

@@ -208,6 +208,7 @@ if "wf_array" not in globals():
             if self._model._nspin == 2:
                 wfs_dim.append(self._model._nspin)
             self._wfs = np.zeros(tuple(wfs_dim), dtype=complex)
+            self._k_points = None
 
         def solve_on_grid(self, base_k):
             if len(base_k) != len(self._mesh_arr):
@@ -216,8 +217,11 @@ if "wf_array" not in globals():
                 np.linspace(base_k[i], base_k[i] + 1.0, num=int(self._mesh_arr[i]), endpoint=True)
                 for i in range(len(self._mesh_arr))
             ]
+            kp_shape = tuple(self._mesh_arr.tolist()) + (len(self._mesh_arr),)
+            self._k_points = np.zeros(kp_shape, dtype=float)
             for ind in np.ndindex(*tuple(self._mesh_arr.tolist())):
                 kpt = [float(k_grids[i][ind[i]]) for i in range(len(self._mesh_arr))]
+                self._k_points[ind] = np.array(kpt, dtype=float)
                 (_, evecs) = _solve_one_compat(self._model, kpt, eig_vectors=True)
                 self[ind if len(self._mesh_arr) > 1 else ind[0]] = np.asarray(evecs)
 
@@ -260,6 +264,31 @@ if "wf_array" not in globals():
                 else:
                     raise Exception("\n\nWrong shape of value for wf_array assignment")
             self._wfs[key] = arr
+
+        def _to_wfarray_v2(self):
+            try:
+                from pythtb import Mesh
+                from pythtb import WFArray
+            except Exception:
+                raise Exception("\n\nWFArray backend is not available in this pythtb installation")
+            if self._k_points is None:
+                raise Exception("\n\nRun solve_on_grid before berry_phase")
+
+            dim = len(self._mesh_arr)
+            mesh = Mesh(axis_types=["k"] * dim, dim_k=dim)
+            mesh.build_custom(np.array(self._k_points, dtype=float))
+            for axis_ind, _ in enumerate(self._model._per):
+                mesh.loop(axis_idx=axis_ind, component_idx=axis_ind, winds_bz=True, closed=False)
+
+            spinful = self._model._nspin == 2
+            wfa = WFArray(self._model._lattice, mesh, nstates=self._model._nsta, spinful=spinful)
+            wfa._wfs = np.array(self._wfs, dtype=complex)
+            return wfa
+
+        def berry_phase(self, occ, dir=0, contin=True, berry_evals=False):
+            occ = list(np.array(occ, dtype=int).flatten())
+            wfa = self._to_wfarray_v2()
+            return wfa.berry_phase(axis_idx=int(dir), state_idx=occ, berry_evals=berry_evals, contin=contin)
 
 class wannier_band_basis_array(object):
     r"""
